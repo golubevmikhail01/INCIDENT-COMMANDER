@@ -1,0 +1,21 @@
+# Editor settings
+.idea/
+.vscode/
+
+# Dependencies
+node_modules/
+__pycache__/
+.venv/
+
+# Secrets
+.env
+
+# Local data
+*.sqlite
+*.db
+
+# macOS
+.DS_Store
+
+# Local IDE integration
+.mcp.json
