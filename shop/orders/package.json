@@ -1,0 +1,19 @@
+{
+  "name": "orders",
+  "version": "1.0.0",
+  "description": "Orders service of the test shop: takes orders and saves them to MongoDB",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "dev": "node --watch --env-file-if-exists=.env src/index.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongoose": "^9.13.4"
+  }
+}
