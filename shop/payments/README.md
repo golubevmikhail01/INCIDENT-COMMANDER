@@ -39,14 +39,19 @@ The SQLite file is `payments.sqlite` in this folder (`DB_PATH` changes it).
 
 ## Run in Docker
 
+The easy way is the whole shop at once, from the project root:
+
 ```bash
-docker build -t shop-payments .
-docker network create shop        # once; orders joins the same network
-docker run --rm --name payments --network shop -p 8000:8000 shop-payments
+docker compose up --build
 ```
 
 The SQLite file lives inside the container, so it is gone after the container
 is removed. That is fine for a fake bank.
+
+With `/chaos/slow` on, `/health` takes 10 s, longer than the 5 s limit of the
+Docker health check, so after about 30 s `docker compose ps` shows payments as
+`unhealthy`. Docker does not restart it by itself: fixing it is the
+Commander's job.
 
 ## Try it
 

@@ -1,0 +1,60 @@
+# The whole test shop in one command:  docker compose up --build
+# Stop it:                              docker compose down
+# Stop it and delete the database:      docker compose down -v
+
+name: shop
+
+services:
+  orders-db:
+    image: mongo:8.0
+    container_name: orders-db
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017" # only your computer can connect (Compass, WebStorm)
+    volumes:
+      - orders-db-data:/data/db # orders survive "docker compose down"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  payments:
+    build: ./shop/payments
+    container_name: payments
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  orders:
+    build: ./shop/orders
+    container_name: orders
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Service names work as host names inside the compose network.
+      MONGO_URL: mongodb://orders-db:27017/orders
+      PAYMENTS_URL: http://payments:8000
+    depends_on:
+      # Only the start order. If one of them breaks later, orders keeps running.
+      orders-db:
+        condition: service_healthy
+      payments:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  orders-db-data:

@@ -32,7 +32,7 @@ running and connects again by itself when the database is back.
 ## Run on your computer
 
 ```bash
-cp .env.example .env    # then put your Atlas connection string in .env
+cp .env.example .env    # MongoDB from compose, or your Atlas string
 npm install
 npm run dev             # restarts on every code change
 ```
@@ -41,15 +41,15 @@ Start payments too (see `../payments/README.md`), on port 8000.
 
 ## Run in Docker
 
+The easy way is the whole shop at once, from the project root:
+
 ```bash
-docker build -t shop-orders .
-docker network create shop        # once, if it is not there yet
-docker run --rm --name orders --network shop -p 3000:3000 --env-file .env \
-  -e PAYMENTS_URL=http://payments:8000 shop-orders
+docker compose up --build
 ```
 
-Inside a container `localhost` is the container itself. Containers in the same
-Docker network find each other by name, so orders calls `http://payments:8000`.
+It starts MongoDB, payments and orders. Inside the compose network the
+services find each other by name: orders uses `mongodb://orders-db:27017` and
+`http://payments:8000` (inside a container `localhost` is the container itself).
 
 ## Try it
 

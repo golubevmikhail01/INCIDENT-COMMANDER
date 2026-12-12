@@ -36,3 +36,21 @@
   Mongoose turns the string into a number.
 - Lesson: the HTTP status code is not in the response body. curl shows it with -i or -w.
 - Checked in Docker with Atlas: order status "paid", 504 with chaos on.
+
+## 12.12.2026, part 2
+- docker-compose.yml in the project root: the whole shop starts with one command,
+  docker compose up --build. Containers: orders-db (MongoDB 8.0), payments, orders.
+- MongoDB moved from Atlas to a container. Reason: the demo must not depend on the internet.
+  Data is kept in a Docker volume, so orders survive docker compose down / up.
+  The port is open only on 127.0.0.1, so I can look at the data in Compass.
+- Every container has a health check, so docker compose ps shows healthy / unhealthy.
+  orders starts only after orders-db and payments are healthy.
+- Fixed container names (orders, payments, orders-db): the Commander will restart and stop
+  containers by name.
+- restart: unless-stopped: a crashed container comes back by itself, a container stopped by hand
+  stays stopped (needed for failure #2, docker stop inventory-db).
+- Checked: order is "paid" and saved in the MongoDB container; chaos on → 504 after 5 s;
+  docker restart payments removes the delay; with chaos on, payments becomes "unhealthy"
+  after about 30 s. Docker does not restart it by itself: that is the Commander's job.
+- Lesson: compose creates the network itself, and service names work as host names,
+  so "docker network create" and long "docker run" commands are not needed any more.
