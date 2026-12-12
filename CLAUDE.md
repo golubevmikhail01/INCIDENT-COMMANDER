@@ -10,7 +10,10 @@ suggests a fix, and runs the fix only with a human's approval (or under a
 written policy). Every action goes to an audit log.
 
 It follows **LORM** (Layered Operational Responsibility Model), levels L0–L5.
-Spec: `github.com/Argyronix/lorm` (SPEC.md v2.0.2). A Russian translation is
+Spec: `docs/SPEC.md` (v2.0.2, copy of `github.com/Argyronix/lorm`). It is the
+source of truth for LORM rules — check it before writing Commander code.
+Policy files must validate against `docs/lorm-policy.schema.json`; an example
+policy is `docs/full.lorm-policy.yaml`. A Russian translation of the spec is
 in `../SPEC.ru.md` (outside the repo).
 
 | Level | The system… | Who allows it |

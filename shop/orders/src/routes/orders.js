@@ -1,6 +1,7 @@
 const express = require('express');
 const { mongoose, isDbUp } = require('../db');
 const Order = require('../models/order');
+const { pay, PaymentsError } = require('../payments');
 
 const router = express.Router();
 
@@ -12,18 +13,43 @@ router.use((req, res, next) => {
   next();
 });
 
-// Place an order.
-// For now it only saves the order. Calls to inventory and payments come later.
+// TODO (inventory day): take the real price from inventory instead of this one.
+const TEMP_PRICE_CENTS = 4990;
+
+// Place an order: save it, then pay for it.
+// Answers: 201 paid · 402 bank declined · 504 payments too slow · 502 payments not reachable.
 router.post('/', async (req, res) => {
   const { customerId, productId, qty } = req.body ?? {};
+  const order = new Order({ customerId, productId, qty });
+  // Use order.qty, not qty: Mongoose has already turned "2" into 2 here.
+  if (Number.isInteger(order.qty)) {
+    order.amount = order.qty * TEMP_PRICE_CENTS;
+  }
   try {
-    const order = await Order.create({ customerId, productId, qty });
-    res.status(201).json(order);
+    await order.save();
   } catch (err) {
     if (err instanceof mongoose.Error.ValidationError) {
       return res.status(400).json({ error: err.message });
     }
     throw err; // Express 5 sends it to the error handler in app.js
+  }
+
+  try {
+    const result = await pay(order);
+    order.status = result === 'approved' ? 'paid' : 'failed';
+    await order.save();
+    if (result === 'approved') {
+      return res.status(201).json(order);
+    }
+    // Declined is a normal business answer, not a breakdown of our system.
+    return res.status(402).json({ error: 'payment declined', order });
+  } catch (err) {
+    if (!(err instanceof PaymentsError)) throw err;
+    console.log(`[payments] ${err.message}`);
+    order.status = 'failed';
+    await order.save();
+    const code = err.kind === 'timeout' ? 504 : 502;
+    return res.status(code).json({ error: err.message, order });
   }
 });
 

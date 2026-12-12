@@ -16,3 +16,23 @@
 - Orders service: Express + Mongoose, /health, POST /orders, GET /orders/:id, Dockerfile.
 - Connected to MongoDB Atlas.
 - Problem: Docker --env-file keeps quotes in values, so MONGO_URL="..." broke the connection. Fix: no quotes in .env.
+
+## 12.12.2026
+- Payments service: Python + FastAPI + SQLite. GET /health, POST /pay, Dockerfile.
+  About 95% of payments are approved, about 5% are declined.
+- Idempotency key: it is the primary key of the SQLite table. The same key again returns the
+  first result ("replayed": true) and charges nothing. Same key with another order or amount → 409.
+  Tested: 10 parallel requests with one key → exactly 1 row in the database.
+- Chaos for failure #1: POST /chaos/slow makes every answer 10 s slower, POST /chaos/reset or a
+  restart turns it off.
+- Orders now pays for every order through payments, with a 5 s timeout.
+  Answers: 201 paid, 402 bank declined, 504 payments too slow, 502 payments not reachable.
+- Decisions: money is kept in cents (whole numbers, no rounding errors). A temporary price of
+  49.90 is used until inventory gives real prices. A declined payment is 402, not 5xx: it is a
+  normal answer, not a breakdown, so the Commander will not count it as an error.
+- Containers find each other through a Docker network ("shop") by container name:
+  orders calls http://payments:8000. Inside a container, localhost is the container itself.
+- Bug found: with "qty": "2" (a string) the amount was lost. Fix: compute the amount after
+  Mongoose turns the string into a number.
+- Lesson: the HTTP status code is not in the response body. curl shows it with -i or -w.
+- Checked in Docker with Atlas: order status "paid", 504 with chaos on.

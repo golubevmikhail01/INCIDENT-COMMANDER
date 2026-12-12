@@ -12,9 +12,13 @@ const orderSchema = new mongoose.Schema(
       min: 1,
       validate: { validator: Number.isInteger, message: 'qty must be a whole number' },
     },
-    // Later: "paid" after payments says yes, "failed" if stock or payment fails
+    // Price in cents for the whole order (qty × price). Whole numbers, no float rounding.
+    // Set by the server, not by the client. Not "required": if qty is wrong,
+    // the client should see only the qty error.
+    amount: { type: Number, min: 1 },
+    // "paid" after payments says yes, "failed" if the payment fails
     status: { type: String, enum: ['created', 'paid', 'failed'], default: 'created' },
-    // Sent to payments later, so the same order is never charged twice
+    // Sent to payments, so the same order is never charged twice
     idempotencyKey: { type: String, default: () => randomUUID(), unique: true },
   },
   { timestamps: true } // adds createdAt and updatedAt
