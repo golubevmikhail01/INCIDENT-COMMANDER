@@ -112,8 +112,16 @@ Why these three are good:
 - [x] inventory is written in **Node.js** (07.12.2026).
 - [x] Timeout from orders to payments: **5 seconds** (shorter than the 10 s
       delay of failure #1, so that failure shows up as order timeouts).
-- [ ] List of 10 products — **sportswear store** theme; a couple of items with
-      stock 1–3 to test the race. Due: 08.12.2026.
+- [x] Product list: 20 sportswear products, prices in ₪, five of them with
+      stock 1–3 for the race test (`shop/inventory/db/init.sql`, 14.12.2026).
+- [x] Inventory keeps a `reservations` table, so a repeated `/reserve` or
+      `/release` never changes the stock twice (14.12.2026).
+- [x] If the payment fails for any reason (declined, timeout, payments down),
+      orders gives the items back. Simplification on purpose: after a timeout the
+      money may have been taken, but failure #1 must not empty the stock (14.12.2026).
+- [x] Inventory stock starts fresh on every `docker compose up` (no volume);
+      orders in MongoDB are kept (14.12.2026).
+- [x] Money is kept in whole agorot / cents everywhere (12.12.2026).
 
 ---
 

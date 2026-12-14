@@ -12,11 +12,11 @@ const orderSchema = new mongoose.Schema(
       min: 1,
       validate: { validator: Number.isInteger, message: 'qty must be a whole number' },
     },
-    // Price in cents for the whole order (qty × price). Whole numbers, no float rounding.
-    // Set by the server, not by the client. Not "required": if qty is wrong,
-    // the client should see only the qty error.
+    // Price of the whole order in agorot (qty × price from inventory). Whole numbers,
+    // no float rounding. Set by the server, not by the client. Empty until the items
+    // are reserved, so it is not "required".
     amount: { type: Number, min: 1 },
-    // "paid" after payments says yes, "failed" if the payment fails
+    // "paid" after payments says yes, "failed" if the stock or the payment fails
     status: { type: String, enum: ['created', 'paid', 'failed'], default: 'created' },
     // Sent to payments, so the same order is never charged twice
     idempotencyKey: { type: String, default: () => randomUUID(), unique: true },

@@ -1,6 +1,8 @@
 # The whole test shop in one command:  docker compose up --build
 # Stop it:                              docker compose down
 # Stop it and delete the database:      docker compose down -v
+#
+# Before the first start: cp .env.example .env  (the inventory database password)
 
 name: shop
 
@@ -13,12 +15,56 @@ services:
       - "127.0.0.1:27017:27017" # only your computer can connect (Compass, WebStorm)
     volumes:
       - orders-db-data:/data/db # orders survive "docker compose down"
+    tmpfs:
+      - /data/configdb # not used by us; without this Docker makes a new empty volume on every start
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  inventory-db:
+    image: postgres:17-alpine
+    container_name: inventory-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: inventory
+      POSTGRES_PASSWORD: ${INVENTORY_DB_PASSWORD:?set INVENTORY_DB_PASSWORD in .env (see .env.example)}
+      # Data lives inside the container, not in a volume:
+      # "docker stop / start" keeps it, "docker compose down" + "up" starts again with the full stock.
+      PGDATA: /var/lib/postgresql/shop-data
+    ports:
+      - "127.0.0.1:5432:5432" # only your computer can connect (WebStorm database tool)
+    volumes:
+      - ./shop/inventory/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro # products, runs on first start
+    tmpfs:
+      - /var/lib/postgresql/data # not used (PGDATA is elsewhere); stops Docker from making an empty volume
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "inventory", "-d", "inventory"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  inventory:
+    build: ./shop/inventory
+    container_name: inventory
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: postgres://inventory:${INVENTORY_DB_PASSWORD}@inventory-db:5432/inventory
+    depends_on:
+      inventory-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
   payments:
     build: ./shop/payments
@@ -43,11 +89,14 @@ services:
       # Service names work as host names inside the compose network.
       MONGO_URL: mongodb://orders-db:27017/orders
       PAYMENTS_URL: http://payments:8000
+      INVENTORY_URL: http://inventory:3001
     depends_on:
       # Only the start order. If one of them breaks later, orders keeps running.
       orders-db:
         condition: service_healthy
       payments:
+        condition: service_healthy
+      inventory:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]

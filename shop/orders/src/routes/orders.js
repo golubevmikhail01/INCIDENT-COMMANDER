@@ -1,7 +1,9 @@
 const express = require('express');
 const { mongoose, isDbUp } = require('../db');
 const Order = require('../models/order');
-const { pay, PaymentsError } = require('../payments');
+const { pay } = require('../payments');
+const { reserve, release } = require('../inventory');
+const { ServiceError } = require('../http');
 
 const router = express.Router();
 
@@ -13,18 +15,14 @@ router.use((req, res, next) => {
   next();
 });
 
-// TODO (inventory day): take the real price from inventory instead of this one.
-const TEMP_PRICE_CENTS = 4990;
-
-// Place an order: save it, then pay for it.
-// Answers: 201 paid · 402 bank declined · 504 payments too slow · 502 payments not reachable.
+// Place an order: save it → reserve the items → pay → done.
+// If the payment fails, the items go back to the stock.
+//
+// Answers: 201 paid · 400 bad body · 404 no such product · 409 out of stock ·
+// 402 bank declined · 504 a service was too slow · 502 a service is not reachable.
 router.post('/', async (req, res) => {
   const { customerId, productId, qty } = req.body ?? {};
   const order = new Order({ customerId, productId, qty });
-  // Use order.qty, not qty: Mongoose has already turned "2" into 2 here.
-  if (Number.isInteger(order.qty)) {
-    order.amount = order.qty * TEMP_PRICE_CENTS;
-  }
   try {
     await order.save();
   } catch (err) {
@@ -34,23 +32,50 @@ router.post('/', async (req, res) => {
     throw err; // Express 5 sends it to the error handler in app.js
   }
 
-  try {
-    const result = await pay(order);
-    order.status = result === 'approved' ? 'paid' : 'failed';
-    await order.save();
-    if (result === 'approved') {
-      return res.status(201).json(order);
-    }
-    // Declined is a normal business answer, not a breakdown of our system.
-    return res.status(402).json({ error: 'payment declined', order });
-  } catch (err) {
-    if (!(err instanceof PaymentsError)) throw err;
-    console.log(`[payments] ${err.message}`);
+  // Small helper: mark the order as failed and answer.
+  const fail = async (code, error) => {
     order.status = 'failed';
     await order.save();
-    const code = err.kind === 'timeout' ? 504 : 502;
-    return res.status(code).json({ error: err.message, order });
+    return res.status(code).json({ error, order });
+  };
+
+  // 1. Reserve the items. The price comes from inventory, not from the client.
+  let reservation;
+  try {
+    reservation = await reserve(order);
+  } catch (err) {
+    if (!(err instanceof ServiceError)) throw err;
+    console.log(`[inventory] ${err.message}`);
+    return fail(err.kind === 'timeout' ? 504 : 502, err.message);
   }
+  if (reservation.notFound) return fail(404, 'product not found');
+  if (reservation.outOfStock) return fail(409, 'out of stock');
+
+  order.amount = order.qty * reservation.price;
+  await order.save();
+
+  // 2. Pay. Any failure → give the items back.
+  let result;
+  try {
+    result = await pay(order);
+  } catch (err) {
+    if (!(err instanceof ServiceError)) throw err;
+    console.log(`[payments] ${err.message}`);
+    // Simplification: after a timeout the money may have been taken, but we still
+    // give the items back, so failure #1 does not empty the stock.
+    await release(order);
+    return fail(err.kind === 'timeout' ? 504 : 502, err.message);
+  }
+
+  if (result === 'declined') {
+    await release(order);
+    // Declined is a normal business answer, not a breakdown of our system.
+    return fail(402, 'payment declined');
+  }
+
+  order.status = 'paid';
+  await order.save();
+  res.status(201).json(order);
 });
 
 // Get one order by its id.

@@ -54,3 +54,27 @@
   after about 30 s. Docker does not restart it by itself: that is the Commander's job.
 - Lesson: compose creates the network itself, and service names work as host names,
   so "docker network create" and long "docker run" commands are not needed any more.
+
+## 14.12.2026
+- Inventory service: Node.js + Express + PostgreSQL. GET /products, POST /reserve, POST /release,
+  GET /health, Dockerfile. 20 sportswear products from my list, prices in agorot (54900 = 549 ₪).
+- Race for the last item: checking and lowering the stock is one query,
+  UPDATE ... WHERE stock >= qty. If no row changed, the item is out of stock.
+  The table also has CHECK (stock >= 0), so a negative stock is impossible.
+  Tested: 10 parallel orders of an item with stock 1 → one 201, nine 409.
+- Reservations table (key: orderId), saved in the same transaction as the stock change.
+  A repeated /reserve or /release does not change the stock twice.
+- Orders now: save order → reserve in inventory → pay → "paid". The price comes from inventory.
+  If the payment fails for any reason, the items go back to the stock.
+  New answers: 404 no such product, 409 out of stock.
+- Shared code for "POST JSON with a 5 s timeout" moved to orders/src/http.js
+  (used by the payments and inventory clients).
+- Decisions: give the items back even after a payments timeout (simplification, so failure #1
+  does not empty the stock); inventory stock starts fresh on every docker compose up (no volume),
+  orders in MongoDB are kept; the database password is in .env in the project root.
+- Checked failure #2: docker stop inventory-db → inventory /health 503 "postgres: down",
+  orders answer 502, but orders /health is still 200. docker start inventory-db → all works again.
+- Problem: MongoDB and PostgreSQL images made a new empty Docker volume on every start.
+  Fix: tmpfs for the folders we do not use (/data/configdb, /var/lib/postgresql/data).
+- Lesson: the database must do "check and change" in one step. Two steps in the code
+  (read the stock, then lower it) let a second buyer slip in between.

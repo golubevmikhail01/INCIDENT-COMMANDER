@@ -1,30 +1,40 @@
 # orders
 
-Main service of the test shop. Takes an order, saves it to MongoDB and pays
-for it through the payments service. Inventory is not called yet.
+Main service of the test shop. Takes an order, saves it to MongoDB, reserves
+the items in inventory and pays through payments.
+
+```
+save order → inventory /reserve → payments /pay → status "paid"
+                  (payment failed → inventory /release, status "failed")
+```
 
 ## Endpoints
 
 | Method | Path | What it does |
 | --- | --- | --- |
 | `GET` | `/health` | `200` = all good, `503` = running but MongoDB is down |
-| `POST` | `/orders` | Body: `{ "customerId": 42, "productId": "TSHIRT-01", "qty": 2 }` → see below |
+| `POST` | `/orders` | Body: `{ "customerId": 42, "productId": "1004", "qty": 2 }` → see below |
 | `GET` | `/orders/:id` | One order, or `404` |
 
 Answers of `POST /orders`:
 
 | Code | When | Order status |
 | --- | --- | --- |
-| `201` | payment approved | `paid` |
+| `201` | reserved and paid | `paid` |
 | `400` | bad body (for example, no `qty`) | not saved |
-| `402` | the bank declined (a normal answer, not a breakdown) | `failed` |
-| `502` | payments cannot be reached or gave a strange answer | `failed` |
-| `504` | payments did not answer in 5 s (failure #1) | `failed` |
+| `404` | no such product in inventory | `failed` |
+| `409` | out of stock | `failed` |
+| `402` | the bank declined (a normal answer, not a breakdown) | `failed`, items given back |
+| `502` | inventory or payments cannot be reached or gave a strange answer | `failed`, items given back |
+| `504` | inventory or payments did not answer in 5 s (failure #1) | `failed`, items given back |
 | `503` | MongoDB is down | not saved |
 
-The price is a temporary one for now: 49.90 for every product
-(`TEMP_PRICE_CENTS` in `src/routes/orders.js`). Real prices will come from inventory.
-Money is kept in cents (`amount: 9980` = 99.80).
+The price comes from inventory (`amount` = `qty` × price, in agorot:
+`99900` = 999 ₪). The client never sends a price.
+
+Simplification: after a payments timeout the money may have been taken, but the
+items are still given back. A real shop would check with the bank first; here
+it keeps the stock from running out during failure #1.
 
 If MongoDB is down, `/orders` answers `503` right away. The service keeps
 running and connects again by itself when the database is back.
@@ -37,7 +47,8 @@ npm install
 npm run dev             # restarts on every code change
 ```
 
-Start payments too (see `../payments/README.md`), on port 8000.
+Start the other services too, for example: `docker compose up -d payments inventory`
+from the project root.
 
 ## Run in Docker
 
@@ -47,15 +58,16 @@ The easy way is the whole shop at once, from the project root:
 docker compose up --build
 ```
 
-It starts MongoDB, payments and orders. Inside the compose network the
-services find each other by name: orders uses `mongodb://orders-db:27017` and
-`http://payments:8000` (inside a container `localhost` is the container itself).
+It starts MongoDB, PostgreSQL, inventory, payments and orders. Inside the
+compose network the services find each other by name: orders uses
+`mongodb://orders-db:27017`, `http://inventory:3001` and `http://payments:8000`
+(inside a container `localhost` is the container itself).
 
 ## Try it
 
 ```bash
 curl localhost:3000/health
 curl -X POST localhost:3000/orders -H 'content-type: application/json' \
-  -d '{"customerId":42,"productId":"TSHIRT-01","qty":2}'
+  -d '{"customerId":42,"productId":"1004","qty":2}'
 curl localhost:3000/orders/<id from the answer above>
 ```
