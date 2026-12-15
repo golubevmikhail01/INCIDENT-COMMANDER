@@ -56,6 +56,7 @@ services:
       - "3001:3001"
     environment:
       DATABASE_URL: postgres://inventory:${INVENTORY_DB_PASSWORD}@inventory-db:5432/inventory
+      RESTOCK_INTERVAL_SECONDS: 60 # supplier delivery, 0 = off
     depends_on:
       inventory-db:
         condition: service_healthy
@@ -104,6 +105,21 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
+
+  loadgen:
+    build: ./shop/loadgen
+    container_name: loadgen
+    restart: unless-stopped
+    environment:
+      ORDERS_URL: http://orders:3000
+      INVENTORY_URL: http://inventory:3001
+      MIN_DELAY_MS: 500 # a new customer every 0.5–2 s
+      MAX_DELAY_MS: 2000
+      BAD_REQUEST_RATE: 0.02 # 2% wrong requests (400 / 404)
+    depends_on:
+      orders:
+        condition: service_healthy
+    # Pause the traffic: docker compose stop loadgen · go on: docker compose start loadgen
 
 volumes:
   orders-db-data:

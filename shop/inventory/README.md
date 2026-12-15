@@ -43,6 +43,17 @@ Every reservation is a row in the `reservations` table (key: `orderId`). It is
 saved in the same transaction as the stock change, so both happen or neither.
 Because of this row, a repeated `/reserve` or `/release` cannot change the stock twice.
 
+## Supplier delivery
+
+Every 60 s each product is topped up to its starting stock (column `restock_to`),
+with one query: `UPDATE products SET stock = restock_to WHERE stock < restock_to`.
+Without it, the load generator would empty the stock in a few minutes.
+Products with stock 1–3 still run out between deliveries, so the race for the
+last item keeps happening in live traffic.
+
+If the database is down (failure #2), the delivery is skipped and logged.
+`RESTOCK_INTERVAL_SECONDS` changes the interval, `0` turns it off.
+
 ## Products
 
 The list is in `db/init.sql` (20 products, prices in agorot: `54900` = 549 ₪).

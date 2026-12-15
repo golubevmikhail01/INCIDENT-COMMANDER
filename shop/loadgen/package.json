@@ -1,0 +1,14 @@
+{
+  "name": "loadgen",
+  "version": "1.0.0",
+  "description": "Load generator of the test shop: fake customers who keep placing orders",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "private": true,
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

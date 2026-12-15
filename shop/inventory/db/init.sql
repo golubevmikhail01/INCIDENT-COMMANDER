@@ -5,7 +5,9 @@ CREATE TABLE products (
     id    TEXT    PRIMARY KEY,
     name  TEXT    NOT NULL,
     price INTEGER NOT NULL CHECK (price > 0),
-    stock INTEGER NOT NULL CHECK (stock >= 0)  -- the database itself never allows a negative stock
+    stock INTEGER NOT NULL CHECK (stock >= 0),  -- the database itself never allows a negative stock
+    -- The supplier tops the stock up to this number (see src/restock.js).
+    restock_to INTEGER NOT NULL DEFAULT 0 CHECK (restock_to >= 0)
 );
 
 -- One row per order. It remembers what was taken from the stock,
@@ -40,3 +42,6 @@ INSERT INTO products (id, name, price, stock) VALUES
     ('1018', 'Nike Speed Rope – Jump Rope',                      8900, 22),
     ('1019', 'LIVEUP – 5 kg Dumbbells (Pair)',                  15500, 16),
     ('1020', 'CamelBak Podium – 620 ml Sports Water Bottle',     8900,  3);
+
+-- The supplier brings each product back to its starting stock.
+UPDATE products SET restock_to = stock;

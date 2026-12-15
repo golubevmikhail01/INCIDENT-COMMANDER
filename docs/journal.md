@@ -78,3 +78,22 @@
   Fix: tmpfs for the folders we do not use (/data/configdb, /var/lib/postgresql/data).
 - Lesson: the database must do "check and change" in one step. Two steps in the code
   (read the stock, then lower it) let a second buyer slip in between.
+
+## 15.12.2026
+- Load generator (shop/loadgen): Node.js, no packages, its own container in compose.
+  Reads the catalog once (GET /products), then a new customer every 0.5–2 s sends POST /orders:
+  customerId 1–100, qty 1 (80%) or 2 (20%), about 2% wrong requests (400 / 404).
+- It does not wait for the answer before the next customer, like real customers. So during a
+  failure the traffic stays the same and the errors are easy to see. Safety limit: 50 waiting orders.
+- Report every 10 s: answers by status code, average and max time, orders still waiting.
+- Supplier delivery in inventory: every 60 s each product is topped up to its starting stock
+  (new column restock_to) with one UPDATE. Without it the shop would be empty in ~2 minutes and
+  every order would get 409. Items with stock 1–3 still run out between deliveries.
+  If the database is down, the delivery is skipped and logged.
+- Checked: normal traffic ~0.8 orders/s, mostly 201 with some 402 and 409.
+  Failure #1 (chaos slow) → the report is full of 504, avg ~5000 ms.
+  Failure #2 (docker stop inventory-db) → almost all 502, the delivery is skipped.
+- Pause the traffic: docker compose stop loadgen; go on: docker compose start loadgen.
+- Week 1 is done: 3 services, 3 databases, load generator, failures #1 and #2 work.
+- Lesson: a load generator that waits for each answer hides a slow service: during failure #1 it
+  would send one order every 6 s and the problem would look like "few customers", not "errors".

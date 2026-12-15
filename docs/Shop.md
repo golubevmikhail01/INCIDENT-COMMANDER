@@ -122,6 +122,11 @@ Why these three are good:
 - [x] Inventory stock starts fresh on every `docker compose up` (no volume);
       orders in MongoDB are kept (14.12.2026).
 - [x] Money is kept in whole agorot / cents everywhere (12.12.2026).
+- [x] Supplier delivery: every 60 s inventory tops each product up to its
+      starting stock, so the load generator never empties the shop (15.12.2026).
+- [x] Load generator (`shop/loadgen`, Node.js): a new customer every 0.5–2 s,
+      does not wait for answers, ~2% wrong requests (400 / 404), catalog from
+      `GET /products` at start, report every 10 s (15.12.2026).
 
 ---
 

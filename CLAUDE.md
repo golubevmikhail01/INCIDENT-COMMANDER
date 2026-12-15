@@ -43,7 +43,8 @@ incident-commander/
 ├── shop/          test shop — the "patient" (see docs/Shop.md)
 │   ├── orders/    Node.js + Express, MongoDB — main service, calls the others
 │   ├── inventory/ Node.js + Express, PostgreSQL — stock, reservations
-│   └── payments/  Python (FastAPI), SQLite — fake payments, idempotency keys
+│   ├── payments/  Python (FastAPI), SQLite — fake payments, idempotency keys
+│   └── loadgen/   Node.js — fake customers, live traffic for the Commander
 ├── commander/     the Incident Commander (Node.js backend + React dashboard)
 ├── docs/          Shop.md, journal.md, chaos.md
 └── docker-compose.yml
