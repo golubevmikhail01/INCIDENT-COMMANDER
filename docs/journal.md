@@ -117,3 +117,22 @@
 - Week 1 is fully done: 3 failures work and are described.
 - Lesson: "restart" and "rollback" are different fixes. A restart runs the same image again;
   only a different image changes the code. This is the trap the Commander must not fall into.
+
+## 16.12.2026, part 2
+- Integration tests in tests/: Node.js built-in test runner (node:test), no packages, no mocks.
+  They call the real running shop. Run: docker compose up -d, then cd tests && npm test (~8 s).
+- 12 tests: health of all services; race for the last item (10 parallel /reserve, stock 1 →
+  exactly one 201); repeated /reserve and /release; payment idempotency (same key twice, and
+  10 parallel payments with one key → one real payment); full order with the price from
+  inventory; out of stock 409; wrong requests 400 / 404 / 422; failures #1 (504, items given
+  back) and #2 (inventory 503, orders 502, data kept after docker start).
+- Isolation: the tests add their own TEST-… products straight into PostgreSQL (docker exec psql),
+  with no supplier delivery, and remove them at the end. The load generator is paused during
+  the tests and started again after. Failures are always undone at the end, even after a crash.
+- The fake bank declines ~5% of payments, so the order test accepts 201 or 402 and checks
+  the right result for each (paid and stock lower, or failed and stock back).
+- Checked: 4 runs in a row, 12/12 each time, no test rows left; clear error and exit code 1
+  when the shop is not running.
+- Failure #3 is not in the tests: it needs a new image build (see docs/chaos.md).
+- Lesson: tests against a live system must control everything that can change the data at the
+  same time (load generator, supplier delivery, random bank declines), or they fail at random.

@@ -131,6 +131,8 @@ Why these three are good:
       (bug baked in at build time). Restart keeps 1.1; only a rollback to 1.0 fixes it.
       orders `/health` stays green and shows `"version"` (16.12.2026).
 - [x] How to cause, see and fix each failure: `docs/chaos.md` (16.12.2026).
+- [x] Integration tests in `tests/` (node:test, against the running shop): own
+      `TEST-…` products, load generator paused, failures #1 and #2 included (16.12.2026).
 
 ---
 

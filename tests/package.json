@@ -1,0 +1,13 @@
+{
+  "name": "shop-tests",
+  "version": "1.0.0",
+  "description": "Integration tests for the test shop. Run them against the running shop (docker compose up -d)",
+  "type": "commonjs",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-concurrency=1 shop.test.js"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
