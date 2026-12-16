@@ -1,5 +1,6 @@
 const app = require('./app');
 const { connectWithRetry, mongoose } = require('./db');
+const { VERSION, BUG_MODE } = require('./version');
 
 const PORT = Number(process.env.PORT) || 3000;
 const MONGO_URL = process.env.MONGO_URL;
@@ -10,7 +11,8 @@ if (!MONGO_URL) {
 }
 
 const server = app.listen(PORT, () => {
-  console.log(`[orders] listening on port ${PORT}`);
+  console.log(`[orders] version ${VERSION} listening on port ${PORT}`);
+  if (BUG_MODE) console.log('[orders] BUG_MODE is on: about 30% of new orders will fail (failure #3)');
 });
 
 // Start the HTTP server first, then connect. Until the database is ready,

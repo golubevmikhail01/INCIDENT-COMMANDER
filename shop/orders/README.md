@@ -39,6 +39,26 @@ it keeps the stock from running out during failure #1.
 If MongoDB is down, `/orders` answers `503` right away. The service keeps
 running and connects again by itself when the database is back.
 
+## Releases (failure #3)
+
+The version is baked into the image at build time (`APP_VERSION`, `BUG_MODE`
+build args), and `/health` shows it: `"version": "1.0"`.
+
+| Image | What it is |
+| --- | --- |
+| `shop-orders:1.0` | the normal release |
+| `shop-orders:1.1` | the bad release: about 30% of new orders fail with `500` |
+
+From the project root:
+
+```bash
+ORDERS_VERSION=1.1 ORDERS_BUG_MODE=1 docker compose up -d --build orders   # release 1.1
+docker compose up -d orders                                                # roll back to 1.0
+```
+
+`docker restart orders` does not help: the container starts again from image 1.1.
+More in `docs/chaos.md`. When run with `npm run dev`, the version is `dev`.
+
 ## Run on your computer
 
 ```bash

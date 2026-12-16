@@ -82,7 +82,7 @@ tell apart (L2) and something to suggest (L3).
 | :-: | --- | --- | --- | --- |
 | 1 | **Payments is slow / not answering** | `POST /chaos/slow` on payments (10 s delay) | Orders wait and fail on timeout; `payments /health` is alive but slow | Restart payments |
 | 2 | **Inventory lost its database** | `docker stop inventory-db` | Errors in orders **and** inventory; `inventory /health` says "database unreachable" | Start the **database** again, not inventory |
-| 3 | **Bad orders release** | Environment variable `BUG_MODE=1` → about 30% of orders responses are 500 errors | Errors only in orders, all dependencies are healthy | Roll back the release (a restart will **not** help) |
+| 3 | **Bad orders release** | Release `1.1` of the orders image (built with `BUG_MODE=1`) → about 30% of new orders get 500 | Errors only in orders, all dependencies are healthy | Roll back the release (a restart will **not** help) |
 
 Why these three are good:
 
@@ -127,6 +127,10 @@ Why these three are good:
 - [x] Load generator (`shop/loadgen`, Node.js): a new customer every 0.5–2 s,
       does not wait for answers, ~2% wrong requests (400 / 404), catalog from
       `GET /products` at start, report every 10 s (15.12.2026).
+- [x] Failure #3: two real images, `shop-orders:1.0` (good) and `shop-orders:1.1`
+      (bug baked in at build time). Restart keeps 1.1; only a rollback to 1.0 fixes it.
+      orders `/health` stays green and shows `"version"` (16.12.2026).
+- [x] How to cause, see and fix each failure: `docs/chaos.md` (16.12.2026).
 
 ---
 

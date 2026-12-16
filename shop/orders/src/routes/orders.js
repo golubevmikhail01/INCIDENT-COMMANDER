@@ -4,6 +4,7 @@ const Order = require('../models/order');
 const { pay } = require('../payments');
 const { reserve, release } = require('../inventory');
 const { ServiceError } = require('../http');
+const { maybeHitReleaseBug } = require('../version');
 
 const router = express.Router();
 
@@ -21,6 +22,7 @@ router.use((req, res, next) => {
 // Answers: 201 paid · 400 bad body · 404 no such product · 409 out of stock ·
 // 402 bank declined · 504 a service was too slow · 502 a service is not reachable.
 router.post('/', async (req, res) => {
+  maybeHitReleaseBug(); // failure #3: only in release 1.1, does nothing otherwise
   const { customerId, productId, qty } = req.body ?? {};
   const order = new Order({ customerId, productId, qty });
   try {

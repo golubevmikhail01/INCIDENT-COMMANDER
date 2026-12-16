@@ -97,3 +97,23 @@
 - Week 1 is done: 3 services, 3 databases, load generator, failures #1 and #2 work.
 - Lesson: a load generator that waits for each answer hides a slow service: during failure #1 it
   would send one order every 6 s and the problem would look like "few customers", not "errors".
+
+## 16.12.2026
+- Failure #3 "bad release of orders": two real images, shop-orders:1.0 (good) and
+  shop-orders:1.1 (bad). The version and the bug switch are baked into the image as build args,
+  so a restart starts the same bad code. In 1.1 about 30% of new orders fail with 500.
+- The bug fires at the very start of POST /orders, before anything is saved or reserved,
+  so failed orders leave nothing in the databases (checked: 0 orders stuck in "created").
+- orders /health stays green on purpose, like a real bug in the code, but now shows "version".
+  The version is also in the first log line.
+- Release: ORDERS_VERSION=1.1 ORDERS_BUG_MODE=1 docker compose up -d --build orders.
+  Rollback: docker compose up -d orders (1.0 is the default).
+- Checked with live traffic: release 1.1 → 500s in every loadgen report; docker restart orders →
+  still 1.1, still 500s, Docker says "healthy"; rollback → version 1.0, no more 500s.
+- Wrote docs/chaos.md: how to cause, see and fix all three failures, and how to tell them apart
+  (504 / 502 / 500, answer time, which /health is red, orders version).
+- Renamed src/release.js to src/version.js, so it is not confused with release() that gives
+  items back to the stock.
+- Week 1 is fully done: 3 failures work and are described.
+- Lesson: "restart" and "rollback" are different fixes. A restart runs the same image again;
+  only a different image changes the code. This is the trap the Commander must not fall into.
