@@ -94,7 +94,7 @@
   Failure #1 (chaos slow) → the report is full of 504, avg ~5000 ms.
   Failure #2 (docker stop inventory-db) → almost all 502, the delivery is skipped.
 - Pause the traffic: docker compose stop loadgen; go on: docker compose start loadgen.
-- Week 1 is done: 3 services, 3 databases, load generator, failures #1 and #2 work.
+- Done so far: 3 services, 3 databases, load generator, failures #1 and #2 work.
 - Lesson: a load generator that waits for each answer hides a slow service: during failure #1 it
   would send one order every 6 s and the problem would look like "few customers", not "errors".
 
@@ -114,7 +114,7 @@
   (504 / 502 / 500, answer time, which /health is red, orders version).
 - Renamed src/release.js to src/version.js, so it is not confused with release() that gives
   items back to the stock.
-- Week 1 is fully done: 3 failures work and are described.
+- All 3 failures work and are described.
 - Lesson: "restart" and "rollback" are different fixes. A restart runs the same image again;
   only a different image changes the code. This is the trap the Commander must not fall into.
 
@@ -136,3 +136,22 @@
 - Failure #3 is not in the tests: it needs a new image build (see docs/chaos.md).
 - Lesson: tests against a live system must control everything that can change the data at the
   same time (load generator, supplier delivery, random bank declines), or they fail at random.
+
+## 18.12.2026
+- Learned how Prometheus works: it comes to every service by itself (pull) and reads
+  GET /metrics every few seconds, then keeps the numbers with their time (time series).
+- Metric types: counter (only grows: requests, errors), gauge (up and down: "database is
+  reachable"), histogram (answer times in buckets, gives "95% of answers are faster than X").
+- PromQL basics: rate() turns a counter into "per second", sum by (...) adds up the labels we
+  do not need, histogram_quantile() reads the buckets. Main query: share of 5xx in the last minute.
+- Wrote docs/metrics.md (RED: Rate, Errors, Duration). Same names and labels in all three
+  services: http_requests_total, http_request_duration_seconds, dependency_requests_total,
+  dependency_up, app_info. Business metrics: orders_total, payments_total,
+  inventory_reservations_total, inventory_last_restock_timestamp_seconds.
+- Decisions: "version" is a label on request metrics, so the Commander can ask "error rate of
+  version 1.1" directly; route is the path template (/orders/:id), not the real path;
+  /metrics and /health are not counted; same histogram buckets everywhere, with 5 and 10 s
+  for failure #1. Thresholds come later, after checking each failure on the live shop.
+- Lesson: /health checks the conditions for work (process alive, database connected), metrics
+  show the result of the work. A bug in the code breaks the result and not the conditions,
+  so failure #3 is visible only in metrics.

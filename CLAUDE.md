@@ -47,7 +47,7 @@ incident-commander/
 │   └── loadgen/   Node.js — fake customers, live traffic for the Commander
 ├── commander/     the Incident Commander (Node.js backend + React dashboard)
 ├── tests/         integration tests for the shop (node:test, run against the running shop)
-├── docs/          Shop.md, journal.md, chaos.md
+├── docs/          Shop.md, journal.md, chaos.md, metrics.md
 └── docker-compose.yml
 ```
 
