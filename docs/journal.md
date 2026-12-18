@@ -155,3 +155,25 @@
 - Lesson: /health checks the conditions for work (process alive, database connected), metrics
   show the result of the work. A bug in the code breaks the result and not the conditions,
   so failure #3 is visible only in metrics.
+
+## 18.12.2026, part 2
+- orders shows metrics on GET /metrics (src/metrics.js): http_requests_total,
+  http_request_duration_seconds, dependency_requests_total, dependency_up{mongo}, app_info,
+  orders_total, plus the standard Node.js process metrics (memory, CPU, event loop).
+- Library: npm says prom-client is deprecated and moved to the Prometheus team as
+  @prometheus-io/client, same API. Tested our code with it first, then switched.
+- Requests are counted in one middleware on res "finish": only then Express knows the route
+  and the status. route is the template (/orders/:id), never the real id.
+- All calls to inventory and payments go through postJson, so dependency_requests_total
+  (ok / timeout / unavailable / error) is counted in one place.
+- dependency_up uses collect(): the value is read at the moment Prometheus asks.
+- /metrics is before the logger, so Prometheus calls do not fill the log; /metrics and
+  /health are not counted.
+- Checked on the live shop: #1 → 504 and payments "timeout", answers in the 5–7.5 s bucket;
+  #2 → 502 and inventory "unavailable"; #3 → version="1.1" with status 500, app_info 1.1;
+  MongoDB stopped → dependency_up 0. Tests still 12/12.
+- Bugs found by the live check: after a 500 the route was "/" instead of "/orders" (Express
+  forgets the router path when an error leaves the router) → mountedAt('/orders') keeps it;
+  a body that is not JSON was not counted → the counter now runs before express.json.
+- Lesson: check metrics in every failure, not only in normal traffic. Both bugs were
+  invisible while everything worked.

@@ -39,6 +39,23 @@ it keeps the stock from running out during failure #1.
 If MongoDB is down, `/orders` answers `503` right away. The service keeps
 running and connects again by itself when the database is back.
 
+## Metrics
+
+`GET /metrics` shows the metrics for Prometheus (`curl localhost:3000/metrics`).
+Names and labels: `docs/metrics.md`. Code: `src/metrics.js`, library `@prometheus-io/client`.
+
+| Metric | What it counts |
+| --- | --- |
+| `http_requests_total` | answers by version, method, route, status |
+| `http_request_duration_seconds` | how long the answers took (histogram) |
+| `dependency_requests_total` | calls to inventory and payments: `ok`, `timeout`, `unavailable`, `error` |
+| `dependency_up{dependency="mongo"}` | MongoDB reachable: 1 or 0 |
+| `app_info` | running version (always 1) |
+| `orders_total` | orders by final status: `paid`, `failed` |
+
+Plus the standard Node.js process metrics (memory, CPU, event loop).
+Calls to `/metrics` and `/health` are not counted and not logged.
+
 ## Releases (failure #3)
 
 The version is baked into the image at build time (`APP_VERSION`, `BUG_MODE`

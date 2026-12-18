@@ -5,6 +5,7 @@ const { pay } = require('../payments');
 const { reserve, release } = require('../inventory');
 const { ServiceError } = require('../http');
 const { maybeHitReleaseBug } = require('../version');
+const { ordersTotal } = require('../metrics');
 
 const router = express.Router();
 
@@ -38,6 +39,7 @@ router.post('/', async (req, res) => {
   const fail = async (code, error) => {
     order.status = 'failed';
     await order.save();
+    ordersTotal.inc({ status: 'failed' });
     return res.status(code).json({ error, order });
   };
 
@@ -77,6 +79,7 @@ router.post('/', async (req, res) => {
 
   order.status = 'paid';
   await order.save();
+  ordersTotal.inc({ status: 'paid' });
   res.status(201).json(order);
 });
 

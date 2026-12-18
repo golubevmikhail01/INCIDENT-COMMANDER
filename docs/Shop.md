@@ -131,6 +131,11 @@ Why these three are good:
       (bug baked in at build time). Restart keeps 1.1; only a rollback to 1.0 fixes it.
       orders `/health` stays green and shows `"version"` (16.12.2026).
 - [x] How to cause, see and fix each failure: `docs/chaos.md` (16.12.2026).
+- [x] Metric names and labels for all services: `docs/metrics.md` (18.12.2026).
+- [x] orders metrics with `@prometheus-io/client`: `prom-client` is deprecated on npm and
+      moved to the Prometheus team under this name, same API. The metrics code is copied into
+      inventory, not shared: two services, about 100 lines, a shared folder would make the
+      Docker builds harder (18.12.2026).
 - [x] Integration tests in `tests/` (node:test, against the running shop): own
       `TEST-…` products, load generator paused, failures #1 and #2 included (16.12.2026).
 

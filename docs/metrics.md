@@ -7,14 +7,18 @@ Agreed on 18.12.2026. Code: week 2, days 2–4. Thresholds: day 6.
 
 ## Rules for all services
 
-- **Same names and labels everywhere.** orders and inventory are Node.js (`prom-client`),
+- **Same names and labels everywhere.** orders and inventory are Node.js (`@prometheus-io/client`, the official new name of `prom-client`),
   payments is Python (`prometheus_client`), but from outside they look the same. Then the
   Commander asks every service the same question.
 - **Every metric has the label `service`** (`orders`, `inventory`, `payments`).
   Prometheus also adds `job` and `instance` by itself; we do not rely on them.
 - **`route` is the path template**, not the real path: `/orders/:id`, never
   `/orders/675a…`. Otherwise every order makes a new time series ("high cardinality").
-  Unknown paths (404 from the router) are written as `route="other"`.
+  Unknown paths (404 from the router) are written as `route="other"`. An answer from a
+  router middleware (orders: `503` "database unavailable") gets the router path, `/orders`.
+  A body that is not JSON is refused before routing, so it is `other` too.
+  Express forgets the router path when an error (500) leaves the router, so each router is
+  mounted with `mountedAt('/orders')`, which keeps the path in `req.mountPath`.
 - **`/metrics` and `/health` are not counted.** Prometheus calls `/metrics` every few seconds
   and Docker calls `/health` every 10 s; counting them would hide the real traffic.
 - **`status`** is the exact HTTP code as text: `"201"`, `"409"`, `"500"`.
@@ -46,10 +50,12 @@ Only orders calls other services. `target`: `inventory`, `payments`.
 
 | `outcome` | When |
 | --- | --- |
-| `ok` | the service answered as expected (also business answers: out of stock, unknown product, declined) |
+| `ok` | the service answered 2xx or 4xx (business answers like "out of stock" or "unknown product" are 4xx) |
 | `timeout` | no answer in 5 s |
 | `unavailable` | could not connect, or the service answered 5xx |
-| `error` | anything else unexpected |
+| `error` | it answered, but not with JSON |
+
+A bank decline is `ok` too: payments answers `200` with `"status": "declined"`.
 
 ### `dependency_up`
 
