@@ -1,5 +1,6 @@
 const express = require('express');
 const { isDbUp } = require('../db');
+const { VERSION } = require('../version');
 
 const router = express.Router();
 
@@ -10,6 +11,7 @@ router.get('/', async (req, res) => {
 
   res.status(ok ? 200 : 503).json({
     service: 'inventory',
+    version: VERSION,
     status: ok ? 'ok' : 'degraded',
     checks: { postgres },
     uptimeSeconds: Math.round(process.uptime()),

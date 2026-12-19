@@ -136,6 +136,9 @@ Why these three are good:
       moved to the Prometheus team under this name, same API. The metrics code is copied into
       inventory, not shared: two services, about 100 lines, a shared folder would make the
       Docker builds harder (18.12.2026).
+- [x] inventory metrics: same common code as orders, plus `dependency_up{postgres}`
+      (`SELECT 1` at the moment Prometheus asks), reservations by result, time of the last
+      delivery. `/health` shows `"version"` too (19.12.2026).
 - [x] Integration tests in `tests/` (node:test, against the running shop): own
       `TEST-…` products, load generator paused, failures #1 and #2 included (16.12.2026).
 

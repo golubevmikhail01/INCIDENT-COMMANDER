@@ -63,6 +63,24 @@ The database lives inside the container, without a volume:
 - `docker stop inventory-db` / `docker start inventory-db` (failure #2) keeps the data;
 - `docker compose down` + `up` starts again with the full stock from `init.sql`.
 
+## Metrics
+
+`GET /metrics` shows the metrics for Prometheus (`curl localhost:3001/metrics`).
+Names and labels: `docs/metrics.md`. Code: `src/metrics.js`. Its top part is a copy of
+`shop/orders/src/metrics.js`: change both files together.
+
+| Metric | What it counts |
+| --- | --- |
+| `http_requests_total` | answers by version, method, route, status |
+| `http_request_duration_seconds` | how long the answers took (histogram) |
+| `dependency_up{dependency="postgres"}` | PostgreSQL reachable: 1 or 0 (checked with `SELECT 1` when Prometheus asks) |
+| `app_info` | running version (always 1) |
+| `inventory_reservations_total` | new reservations: `reserved`, `out_of_stock` |
+| `inventory_last_restock_timestamp_seconds` | Unix time of the last supplier delivery |
+
+Plus the standard Node.js process metrics. Calls to `/metrics` and `/health` are not counted.
+Failure #2 (`docker stop inventory-db`): `dependency_up` becomes 0 and the last delivery time stops moving.
+
 ## Run
 
 Whole shop, from the project root (needs `.env` there, see `.env.example`):

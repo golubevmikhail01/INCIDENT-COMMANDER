@@ -1,5 +1,6 @@
 const express = require('express');
 const { pool, inTransaction } = require('../db');
+const { reservationsTotal } = require('../metrics');
 
 const router = express.Router();
 
@@ -51,13 +52,17 @@ router.post('/reserve', async (req, res) => {
       return { price: updated.rows[0].price, stockLeft: updated.rows[0].stock };
     });
   } catch (err) {
-    if (err instanceof OutOfStock) return res.status(409).json({ error: 'out of stock' });
+    if (err instanceof OutOfStock) {
+      reservationsTotal.inc({ result: 'out_of_stock' });
+      return res.status(409).json({ error: 'out of stock' });
+    }
     if (err.code === FOREIGN_KEY_VIOLATION) return res.status(404).json({ error: 'product not found' });
     throw err; // Express 5 sends it to the error handler in app.js
   }
 
   if (result.old) return answerForOld(res, result.old, { orderId, productId, qty });
 
+  reservationsTotal.inc({ result: 'reserved' });
   res.status(201).json({ orderId, productId, qty, price: result.price, stockLeft: result.stockLeft, replayed: false });
 });
 

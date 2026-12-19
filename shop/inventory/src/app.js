@@ -2,8 +2,16 @@ const express = require('express');
 const stockRouter = require('./routes/stock');
 const healthRouter = require('./routes/health');
 const { isConnectionError } = require('./db');
+const { countRequests, metricsHandler, mountedAt } = require('./metrics');
 
 const app = express();
+
+// For Prometheus. Before the logger, so its calls every few seconds do not fill the log.
+app.get('/metrics', metricsHandler);
+
+// Count every answer for http_requests_total and http_request_duration_seconds.
+// Before express.json, so a body that is not JSON (400) is counted too.
+app.use(countRequests);
 
 app.use(express.json());
 
@@ -17,7 +25,7 @@ app.use((req, res, next) => {
 });
 
 app.use('/health', healthRouter);
-app.use('/', stockRouter); // /products, /reserve, /release
+app.use('/', mountedAt(''), stockRouter); // /products, /reserve, /release
 
 app.use((req, res) => {
   res.status(404).json({ error: 'not found' });

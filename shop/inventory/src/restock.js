@@ -3,6 +3,7 @@
 // would get "out of stock".
 
 const { pool } = require('./db');
+const { lastRestock } = require('./metrics');
 
 function startRestock(intervalSeconds) {
   if (!intervalSeconds) {
@@ -20,6 +21,7 @@ function startRestock(intervalSeconds) {
       const { rowCount } = await pool.query(
         'UPDATE products SET stock = restock_to WHERE stock < restock_to'
       );
+      lastRestock.setToCurrentTime(); // the supplier came and the database answered
       if (rowCount > 0) console.log(`[restock] supplier delivery: ${rowCount} products topped up`);
     } catch (err) {
       // Database down (failure #2): skip this delivery, try again next time.

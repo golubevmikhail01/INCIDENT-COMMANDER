@@ -1,4 +1,5 @@
 const app = require('./app');
+const { VERSION } = require('./version');
 const { pool } = require('./db');
 const { startRestock } = require('./restock');
 
@@ -13,7 +14,7 @@ if (!process.env.DATABASE_URL) {
 // No need to wait for the database here: the pool connects on the first query.
 // Until PostgreSQL is ready, /health answers 503.
 const server = app.listen(PORT, () => {
-  console.log(`[inventory] listening on port ${PORT}`);
+  console.log(`[inventory] version ${VERSION} listening on port ${PORT}`);
 });
 
 const stopRestock = startRestock(RESTOCK_INTERVAL_SECONDS);

@@ -8,6 +8,10 @@ RUN npm ci --omit=dev
 
 COPY src ./src
 
+# Version of the release, shown in /health and in the metrics (app_info, version label).
+ARG APP_VERSION=1.0
+ENV APP_VERSION=$APP_VERSION
+
 ENV NODE_ENV=production
 ENV PORT=3001
 EXPOSE 3001

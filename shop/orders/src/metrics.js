@@ -68,7 +68,7 @@ function routeOf(req) {
   }
   // No route: an answer from a router middleware (like "database unavailable")
   // gets the router path; otherwise it is an unknown path or a bad body.
-  return req.mountPath ?? 'other';
+  return req.mountPath || 'other'; // '' = router mounted at "/", nothing matched
 }
 
 // Middleware: one count and one duration for every answer.

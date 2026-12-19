@@ -177,3 +177,20 @@
   a body that is not JSON was not counted → the counter now runs before express.json.
 - Lesson: check metrics in every failure, not only in normal traffic. Both bugs were
   invisible while everything worked.
+
+## 19.12.2026
+- inventory shows metrics on GET /metrics: the same request metrics as orders, plus
+  dependency_up{postgres}, inventory_reservations_total (reserved / out_of_stock) and
+  inventory_last_restock_timestamp_seconds.
+- The common part of src/metrics.js is a copy of the orders file; only the service name differs.
+  Copy, not a shared folder: two services, simple Docker builds. Both files must change together.
+- dependency_up{postgres} runs SELECT 1 in an async collect(), at the moment Prometheus asks.
+  orders does not need this: it already knows the MongoDB state.
+- Only new reservations (201) are counted; the same orderId again is not.
+  The delivery time is set when the supplier query reached the database.
+- inventory got src/version.js and APP_VERSION in the Dockerfile: /health and the metrics show
+  version 1.0, like orders.
+- Fixed in both copies: a router mounted at "/" has an empty mount path, so an unknown path was
+  route="" instead of "other".
+- Checked failure #2: dependency_up{postgres} 0 at once, 503 answers grow, the delivery time
+  stops moving, /metrics still answers in ~20 ms. After docker start: 1 again. Tests 12/12.
