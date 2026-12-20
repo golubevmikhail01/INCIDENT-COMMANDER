@@ -194,3 +194,22 @@
   route="" instead of "other".
 - Checked failure #2: dependency_up{postgres} 0 at once, 503 answers grow, the delivery time
   stops moving, /metrics still answers in ~20 ms. After docker start: 1 again. Tests 12/12.
+
+## 20.12.2026
+- payments shows metrics on GET /metrics with prometheus_client (Python): http_requests_total,
+  http_request_duration_seconds, dependency_up{sqlite}, app_info, payments_total
+  (approved / declined / replayed), plus the standard Python process metrics.
+- Same names, labels and buckets as orders and inventory. Differences of the Python library:
+  no default labels, so service="payments" is written in every metric; the extra "_created"
+  series are turned off; numbers look like 33.0 instead of 33 (the same for Prometheus).
+- dependency_up uses set_function(): like collect() in Node.js, read when Prometheus asks.
+- Middleware order matters: in FastAPI the middleware added last is the outer one. The counter
+  is added after slow_down, so it sees the whole 10 s chaos delay.
+- Checked failure #1: payments answers land in the 10–15 s bucket, orders shows 504 and
+  "timeout". Tests 12/12.
+- Found during the check: 100 answers "400" that nobody sent. orders gives up after 5 s,
+  payments wakes up after 10 s and FastAPI cannot read the body of a gone client, so it makes
+  a 400. Proved it with curl -m 2 against a 4 s delay. Now such a request is counted as 499
+  "client closed request" (nginx code), a real bad body is still 422.
+- Lesson: a wrong status in the metrics is worse than no metric: the Commander would think
+  somebody sends bad requests, while in fact payments is slow.

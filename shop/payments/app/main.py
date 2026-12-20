@@ -16,7 +16,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import db
+from . import db, metrics
+from .version import VERSION
 
 DECLINE_RATE = float(os.environ.get("DECLINE_RATE", "0.05"))
 START_TIME = time.monotonic()
@@ -43,6 +44,14 @@ async def slow_down(request: Request, call_next):
     return await call_next(request)
 
 
+# Counts every answer. Added AFTER slow_down on purpose: in FastAPI the middleware added
+# last is the outer one, so the count sees the whole time, also the 10 s chaos delay.
+app.middleware("http")(metrics.count_requests)
+
+# For Prometheus. Not shown in the API docs (/docs).
+app.get("/metrics", include_in_schema=False)(metrics.metrics_endpoint)
+
+
 class PayRequest(BaseModel):
     orderId: str = Field(min_length=1)
     amount: int = Field(gt=0, description="Price in cents, a whole number")
@@ -65,6 +74,7 @@ def health():
     db_up = db.is_db_up()
     body = {
         "service": "payments",
+        "version": VERSION,
         "status": "ok" if db_up else "degraded",
         "checks": {"sqlite": "up" if db_up else "down"},
         "uptimeSeconds": round(time.monotonic() - START_TIME),
@@ -94,6 +104,7 @@ def pay(req: PayRequest):
         "status": status,
         "created_at": created_at,
     }
+    metrics.count_payment(status)  # "approved" or "declined"
     return to_response(row, replayed=False)
 
 
@@ -104,6 +115,7 @@ def answer_for_old(old, req):
             {"error": "idempotencyKey was already used for a different payment"},
             status_code=409,
         )
+    metrics.count_payment("replayed")
     return to_response(old, replayed=True)
 
 

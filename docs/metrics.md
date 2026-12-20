@@ -22,8 +22,22 @@ Agreed on 18.12.2026. Code: week 2, days 2–4. Thresholds: day 6.
 - **`/metrics` and `/health` are not counted.** Prometheus calls `/metrics` every few seconds
   and Docker calls `/health` every 10 s; counting them would hide the real traffic.
 - **`status`** is the exact HTTP code as text: `"201"`, `"409"`, `"500"`.
+  Special case: `"499"` = the caller gave up before the answer ("client closed request",
+  the same code as in nginx). Only payments shows it: in failure #1 orders stops waiting
+  after 5 s, while payments sleeps 10 s.
   **`method`** is upper case: `GET`, `POST`.
 - Units in the name: seconds (`_seconds`), counters end with `_total` (Prometheus naming rules).
+
+### payments is Python
+
+payments uses `prometheus_client` and looks the same from outside, with three small differences:
+
+- `service="payments"` is written in every metric by hand: the Python library has no default labels;
+- the standard process metrics (`process_cpu_seconds_total`, memory, `python_gc_*`) have no
+  `service` label; Prometheus tells the services apart by its own `job` label;
+- numbers are printed as `33.0`, not `33`. For Prometheus this is the same.
+
+The extra `_created` series of the Python library are turned off.
 
 ## Technical metrics (RED + dependencies)
 

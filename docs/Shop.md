@@ -139,6 +139,10 @@ Why these three are good:
 - [x] inventory metrics: same common code as orders, plus `dependency_up{postgres}`
       (`SELECT 1` at the moment Prometheus asks), reservations by result, time of the last
       delivery. `/health` shows `"version"` too (19.12.2026).
+- [x] payments metrics with `prometheus_client`, same names as Node.js. The counter is the
+      outer middleware, so it sees the 10 s chaos delay. A request the caller gave up on is
+      counted as `499`, not as the `400` that FastAPI makes for a body it could not read
+      (20.12.2026).
 - [x] Integration tests in `tests/` (node:test, against the running shop): own
       `TEST-…` products, load generator paused, failures #1 and #2 included (16.12.2026).
 

@@ -24,6 +24,28 @@ Other answers of `/pay`:
 - `409` — the key was already used for a different order or amount (a bug in the caller);
 - `422` — bad body (for example, `amount` is not a positive whole number).
 
+## Metrics
+
+`GET /metrics` shows the metrics for Prometheus (`curl localhost:8000/metrics`).
+Names and labels: `docs/metrics.md`, the same as in orders and inventory.
+Code: `app/metrics.py`, library `prometheus_client`.
+
+| Metric | What it counts |
+| --- | --- |
+| `http_requests_total` | answers by version, method, route, status |
+| `http_request_duration_seconds` | how long the answers took (histogram) |
+| `dependency_up{dependency="sqlite"}` | SQLite reachable: 1 or 0 |
+| `app_info` | running version (always 1) |
+| `payments_total` | payments by result: `approved`, `declined`, `replayed` |
+
+Plus the standard Python process metrics. Calls to `/metrics` and `/health` are not counted.
+
+The counting middleware is added **after** `slow_down` in `main.py`. In FastAPI the middleware
+added last is the outer one, so the count sees the whole time, also the 10 s chaos delay.
+
+Status `499`: the caller gave up before the answer. In failure #1 orders waits only 5 s, so
+most payments end as `499` with a duration of about 10 s.
+
 ## Run on your computer
 
 ```bash
