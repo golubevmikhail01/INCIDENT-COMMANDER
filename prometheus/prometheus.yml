@@ -1,0 +1,21 @@
+# Prometheus: which shop services to read metrics from, and how often.
+# Names and labels of the metrics: docs/metrics.md.
+
+global:
+  scrape_interval: 5s # read /metrics of every service every 5 s
+  scrape_timeout: 5s # wait at most 5 s for an answer (cannot be longer than the interval)
+
+# One job per service, so "up{job="payments"} == 0" means "payments does not answer at all".
+# The names are the containers in the Docker network (docker-compose.yml).
+scrape_configs:
+  - job_name: orders
+    static_configs:
+      - targets: ["orders:3000"]
+
+  - job_name: inventory
+    static_configs:
+      - targets: ["inventory:3001"]
+
+  - job_name: payments
+    static_configs:
+      - targets: ["payments:8000"]

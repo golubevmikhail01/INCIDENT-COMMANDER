@@ -129,5 +129,30 @@ services:
         condition: service_healthy
     # Pause the traffic: docker compose stop loadgen · go on: docker compose start loadgen
 
+  # Collects the metrics of orders, inventory and payments every 5 s (prometheus/prometheus.yml).
+  # Web page: http://localhost:9090 → Status → Targets.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: prometheus
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090" # only from this computer
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # No volume for the data: every "up" starts with empty history, like the inventory database.
+      # tmpfs instead of the image's own anonymous volume, so no unused volumes are left behind.
+      # Mode 1777: Prometheus runs as user "nobody" and must be able to write here.
+      - type: tmpfs
+        target: /prometheus
+        tmpfs:
+          mode: 01777
+    # No depends_on on purpose: a service that is down must be seen as up == 0.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
 volumes:
   orders-db-data:

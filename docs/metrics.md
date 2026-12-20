@@ -5,6 +5,20 @@ This is level L1 (observation) of the Commander: numbers that can be compared wi
 
 Agreed on 18.12.2026. Code: week 2, days 2–4. Thresholds: day 6.
 
+## Prometheus
+
+Runs in Docker Compose next to the shop (`prometheus` container, image `prom/prometheus:v3.17.0`).
+Config: `prometheus/prometheus.yml`. Web page: http://localhost:9090 (only from this computer).
+
+- It reads `/metrics` of `orders:3000`, `inventory:3001`, `payments:8000` every **5 s**
+  and waits at most 5 s for an answer.
+- **One job per service:** `job="orders"`, `"inventory"`, `"payments"` — the same names as our
+  `service` label.
+- **`up{job="..."}`** is added by Prometheus itself: 1 = `/metrics` answered, 0 = it did not.
+  Checked: `docker stop payments` → `up{job="payments"} == 0` within one scrape (≤ 5 s).
+- **No history between runs:** the data is in tmpfs, every `docker compose up` starts empty.
+- The Commander will ask through the HTTP API: `GET /api/v1/query?query=...`.
+
 ## Rules for all services
 
 - **Same names and labels everywhere.** orders and inventory are Node.js (`@prometheus-io/client`, the official new name of `prom-client`),

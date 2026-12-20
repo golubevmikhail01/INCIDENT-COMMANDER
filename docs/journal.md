@@ -213,3 +213,19 @@
   "client closed request" (nginx code), a real bad body is still 422.
 - Lesson: a wrong status in the metrics is worse than no metric: the Commander would think
   somebody sends bad requests, while in fact payments is slow.
+
+## 20.12.2026, part 2
+- Prometheus runs in Docker Compose: prom/prometheus:v3.17.0, port only on 127.0.0.1:9090,
+  config in prometheus/prometheus.yml (checked with promtool: valid).
+- It reads /metrics of orders, inventory and payments every 5 s, one job per service, so
+  up{job="payments"} == 0 reads as "payments does not answer at all".
+- No depends_on on purpose: a service that is down must be seen as up == 0, Prometheus must not
+  wait for it. No data volume: every "up" starts with empty history.
+- First start failed with "permission denied": Prometheus runs as user nobody, and the tmpfs
+  folder belonged to root. Fixed with tmpfs mode 1777.
+- Checked: all 3 targets up (scrape 5–15 ms); requests per second, p95 and dependency_up
+  work through the HTTP API (/api/v1/query); docker stop payments → up 0 within one scrape,
+  start → 1 again in 4 s; down/up leaves no unused volumes. Tests 12/12.
+- Noticed: "share of 5xx" returns no row for payments at all, because it never had a 5xx.
+  An empty answer is not 0; the Commander must tell them apart. To solve with the queries
+  and thresholds.

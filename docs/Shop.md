@@ -143,6 +143,10 @@ Why these three are good:
       outer middleware, so it sees the 10 s chaos delay. A request the caller gave up on is
       counted as `499`, not as the `400` that FastAPI makes for a body it could not read
       (20.12.2026).
+- [x] Prometheus in Docker Compose: `prom/prometheus:v3.17.0`, one job per service, read every
+      5 s, no `depends_on` (a service that is down must show as `up == 0`), no data volume
+      (tmpfs with mode 1777, because Prometheus runs as user `nobody`), port only on
+      127.0.0.1 (20.12.2026).
 - [x] Integration tests in `tests/` (node:test, against the running shop): own
       `TEST-…` products, load generator paused, failures #1 and #2 included (16.12.2026).
 
