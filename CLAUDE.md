@@ -49,6 +49,7 @@ incident-commander/
 ├── prometheus/    prometheus.yml — which services Prometheus reads, every 5 s
 ├── tests/         integration tests for the shop (node:test, run against the running shop)
 ├── docs/          Shop.md, journal.md, chaos.md, metrics.md
+├── chaos.sh       buttons to break the shop and to heal it (see docs/chaos.md)
 └── docker-compose.yml
 ```
 

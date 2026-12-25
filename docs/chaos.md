@@ -7,6 +7,26 @@ This is the base for the Commander: "what you see" becomes diagnosis rules (L1/L
 All commands run from the project root, with the shop running (`docker compose up -d`).
 Watch the traffic in another tab: `docker compose logs -f loadgen`.
 
+## Buttons
+
+The short way: `./chaos.sh <button>` (works from any folder). It is for people: tests and the demo.
+The Commander does not use it, it must find and fix the failure by itself.
+
+| Button | What it does |
+| --- | --- |
+| `./chaos.sh slow-payments` | failure #1 |
+| `./chaos.sh stop-inventory-db` | failure #2 |
+| `./chaos.sh bad-release` | failure #3 (builds and restarts only orders, about 10 s) |
+| `./chaos.sh stop-payments` | payments stopped completely (no number: not one of the three, but measured in metrics.md) |
+| `./chaos.sh heal` | puts everything back: restarts payments, starts stopped containers, rolls orders back to `1.0`, unpauses loadgen; waits until all are healthy |
+| `./chaos.sh status` | containers, and `/health` of every service (3 s limit, so slow payments shows "no answer in 3 s") |
+
+`heal` fixes everything at once and is safe to run again. It removes the delay of payments with a
+restart, not with `/chaos/reset`: the same fix the Commander will use.
+`heal` ignores `ORDERS_VERSION` set in your shell, so it always goes back to `1.0`.
+
+The long commands below say what each button does inside.
+
 | # | Failure | Cause it | Fix | Restart helps? |
 | :-: | --- | --- | --- | :-: |
 | 1 | payments is slow | `curl -X POST localhost:8000/chaos/slow` | `docker restart payments` | yes |

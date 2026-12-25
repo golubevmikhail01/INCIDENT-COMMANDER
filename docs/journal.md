@@ -247,3 +247,47 @@
   the limit of 30 requests did: 16 false alarms on the history before, 0 after.
 - Lesson: a fix must be checked not earlier than 75 s after it, otherwise old errors in the
   window make a good fix look failed.
+
+## 25.12.2026
+- chaos.sh: short buttons to break the shop and to put it back. slow-payments, stop-inventory-db,
+  bad-release, stop-payments, heal, status. Works from any folder. For people (tests, demo);
+  the Commander does not use it.
+- heal fixes everything at once and is safe to run again: restarts payments (not /chaos/reset,
+  the same fix the Commander will use), starts stopped containers, rolls orders back to 1.0,
+  unpauses loadgen, and waits until all services are healthy (docker compose up --wait).
+  It ignores ORDERS_VERSION set in the shell, so it always goes back to 1.0.
+- status shows the containers and /health of every service with a 3 s limit, so slow payments
+  is shown as "no answer in 3 s".
+- Checked every button on the live shop: bad-release gives version 1.1 and 9 of 30 orders with 500;
+  heal works even with payments stopped, loadgen paused and ORDERS_VERSION=1.1 in the shell. Tests 12/12.
+- Found: "docker compose up --build orders" also rebuilds inventory and payments (orders depends
+  on them). Added --no-deps: the bad release touches only orders, about 7 s.
+- The first bad-release took 3.5 minutes: a first build after some days. Before the demo,
+  press every button once.
+- docs/chaos.md starts with the buttons now; CLAUDE.md lists chaos.sh.
+
+## 25.12.2026, summary
+Covers 16.12–25.12.2026.
+
+Done:
+- The shop has all three failures (#1 slow payments, #2 inventory database down, #3 bad release
+  of orders), described in docs/chaos.md, and buttons for them in chaos.sh.
+- Integration tests: 12 tests against the running shop, failures #1 and #2 included.
+- Metrics on /metrics in all three services, same names and labels in Node.js and Python
+  (docs/metrics.md): requests, errors, durations, dependency_up, app_info with version,
+  calls from orders by outcome, business counters.
+- Prometheus in Docker Compose reads all services every 5 s.
+- Queries and thresholds for every failure, measured on the live shop: each failure is noticed
+  in 17–62 s, and a table tells the three failures apart.
+- So level L1 (observation) has everything it needs: the Commander only has to ask these queries.
+
+Learned:
+- A wrong number in the metrics is worse than no number (the false 400 in payments, now 499).
+- Slow payments looks like dead payments to Prometheus; only the side of orders tells them apart.
+- With little traffic a few errors look like a big share; a minimum of 30 requests stops false alarms.
+- A fix can be judged only after the old errors leave the window (75 s).
+
+Plan: this part was planned for 13–19.12, so it ended about 6 days late. There is a buffer in January.
+
+Next: the skeleton of the whole Commander chain on one failure: read the queries from Prometheus,
+open an incident, explain it, suggest a fix, run it after approval, check the result, write the audit log.
