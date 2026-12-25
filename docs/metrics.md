@@ -3,7 +3,7 @@
 What each shop service shows on `GET /metrics`, so Prometheus can collect it.
 This is level L1 (observation) of the Commander: numbers that can be compared with a threshold.
 
-Agreed on 18.12.2026. Code: week 2, days 2–4. Thresholds: day 6.
+Agreed on 18.12.2026. Thresholds measured on the live shop on 21.12.2026.
 
 ## Prometheus
 
@@ -121,10 +121,15 @@ growing again is the proof that the fix worked (outcome verification).
 
 | Failure | Main signal | Supporting signals |
 | --- | --- | --- |
-| #1 payments slow | duration of payments near 10 s, of orders near 5 s | `dependency_requests_total{target="payments", outcome="timeout"}` grows; orders `504` |
+| #1 payments slow | `dependency_requests_total{target="payments", outcome="timeout"}` grows | orders `504`, orders answers in about 5 s; `up{job="payments"} == 0` (see the trap below) |
 | #2 inventory-db down | `dependency_up{service="inventory", dependency="postgres"} == 0` | orders `502`, `outcome="unavailable"` for inventory; last restock gets old |
 | #3 bad release | orders `500` share about 0.3 with `version="1.1"` | all `dependency_up == 1`, all dependency calls `ok`; `app_info` changed 1.0 → 1.1 |
-| any service down | `up{job="..."} == 0` (built into Prometheus) | — |
+| payments down | `up{job="payments"} == 0` (built into Prometheus) | orders `502`, `outcome="unavailable"` for payments |
+
+**Trap: slow payments looks like dead payments.** In failure #1 payments delays *every* answer
+by 10 s, `/metrics` too. Prometheus waits only 5 s, so `up` becomes 0 and the durations of
+payments disappear. "p95 of payments" never shows this failure. The difference is visible only
+from the side of orders: `timeout` = slow, `unavailable` = down.
 
 ## PromQL examples
 
@@ -163,12 +168,133 @@ time() - inventory_last_restock_timestamp_seconds
 
 ## Thresholds
 
-To be filled on day 6, after checking each failure on the live shop:
-"normal — less than X, failure — more than Y".
+Measured on the live shop on 21.12.2026: each failure was caused, watched for 1.5–2.5 minutes, fixed,
+and watched for 2 more minutes. "Normal" is about 14 hours of data before that.
 
-| Query | Normal | Failure |
-| --- | --- | --- |
-| share of 5xx (orders) | — | — |
-| p95 duration (orders, payments) | — | — |
-| `dependency_up` | 1 | 0 |
-| `up` | 1 | 0 |
+### Rules for every check
+
+1. **Window: 1 minute.** The shop has about 0.75 requests per second, so about 45 per window.
+2. **Alarm = 3 checks in a row** over the threshold, one check every 5 s.
+3. **Not enough traffic is not "normal".** The share of 5xx counts only with **30 or more requests**
+   in the window. Fewer than 30, or no row at all = state "no data", look at `up` first.
+4. **0 errors is written as 0.** Prometheus gives an empty answer if a service never had a 5xx.
+   `or 0 * ...` in the query turns it into 0, but only when there is traffic.
+
+Why 30: when the Mac wakes up, orders loses MongoDB for a moment and answers a few `503`.
+There is almost no traffic in the window yet, so 3 errors looked like 20–75%, for about 50 s.
+"3 in a row" does not stop this, because one error stays in the window for a minute.
+Checked on the same history: 16 false alarms without the limit, 4 with 20 requests, **0 with 30**.
+
+### Queries
+
+**Q1. Share of 5xx**, by service and version (the general "something is wrong"):
+
+```promql
+(
+  (
+    sum by (service, version) (rate(http_requests_total{status=~"5.."}[1m]))
+    or
+    0 * sum by (service, version) (rate(http_requests_total[1m]))
+  )
+  /
+  (sum by (service, version) (rate(http_requests_total[1m])) > 0)
+)
+and
+(sum by (service, version) (increase(http_requests_total[1m])) >= 30)
+```
+
+**Q2. Share of `500` only**: the same query with `status="500"`. Only a bug in the code gives
+`500`; broken dependencies give `502`, `503`, `504`.
+
+```promql
+(
+  (
+    sum by (service, version) (rate(http_requests_total{status="500"}[1m]))
+    or
+    0 * sum by (service, version) (rate(http_requests_total[1m]))
+  )
+  /
+  (sum by (service, version) (rate(http_requests_total[1m])) > 0)
+)
+and
+(sum by (service, version) (increase(http_requests_total[1m])) >= 30)
+```
+
+**Q3. Share of calls from orders that ended with a timeout**, by target:
+
+```promql
+(
+  sum by (target) (rate(dependency_requests_total{outcome="timeout"}[1m]))
+  or
+  0 * sum by (target) (rate(dependency_requests_total[1m]))
+)
+/
+(sum by (target) (rate(dependency_requests_total[1m])) > 0)
+```
+
+**Q4. Share of calls from orders that ended as unavailable**, by target:
+
+```promql
+(
+  sum by (target) (rate(dependency_requests_total{outcome="unavailable"}[1m]))
+  or
+  0 * sum by (target) (rate(dependency_requests_total[1m]))
+)
+/
+(sum by (target) (rate(dependency_requests_total[1m])) > 0)
+```
+
+**Q5. Own database:** `dependency_up`. **Q6. Service answers Prometheus:** `up`.
+
+**Q7. p95 duration of orders**, in seconds:
+
+```promql
+histogram_quantile(0.95,
+  sum by (service, le) (rate(http_request_duration_seconds_bucket{service="orders"}[1m])))
+```
+
+### Numbers
+
+"Alarm" = seconds from the failure to the third bad check. "Quiet" = seconds from the fix until
+the query is back under the threshold. One run per failure, so read them as ±5 s or more.
+
+| Query | Normal | Alarm if | Failure: value | Alarm | Quiet |
+| --- | --- | --- | --- | --- | --- |
+| Q1 share of 5xx | 0 | > 0.1 | #1: 1.0; #2: 1.0 (orders and inventory); #3: about 0.3; payments down: 0.98 | 20–27 s (#3: 62 s) | 50–59 s (#3: 22 s) |
+| Q2 share of `500` | 0 | > 0.1 | #3: about 0.3, `version="1.1"` | 62 s | 22 s |
+| Q3 timeouts | 0 | > 0.1 | #1: 1.0, `target="payments"` | 24 s | 54 s |
+| Q4 unavailable | 0 | > 0.1 | #2: 1.0, `target="inventory"`; payments down: 1.0, `target="payments"` | 20–22 s | 52–55 s |
+| Q5 `dependency_up` | 1 | == 0 | #2: 0, `postgres` | 17 s | 7 s |
+| Q6 `up` | 1 | == 0 | #1 **and** payments down: 0 | 14–15 s | 5–9 s |
+| Q7 p95 of orders | 0.04 s, short jumps up to 0.8 s | > 1 s | #1: 7.4 s | 24 s | 59 s |
+
+- #3 is the slowest to notice: a new version starts with an empty window and needs about 40 s
+  to collect 30 requests. After the rollback the row of `1.1` drops below 30 requests and
+  disappears, so it goes quiet earlier than the last error leaves the window.
+- Q7 shows 7.4 s, but the real answer time is about 5 s: Prometheus only knows "between 5 and
+  7.5 s" (the bucket) and guesses inside it.
+- `up{job="orders"}` is 0 for one check during a release (orders restarts). One check is not an alarm.
+- Time since the last restock is not used for alarms: it jumps after the computer sleeps.
+
+### From queries to the cause
+
+Every failure raises Q1 for orders, so Q1 only says "there is an incident". The others say which one:
+
+| Failure | Q2 `500` | Q3 timeout | Q4 unavailable | Q5 database | Q6 `up` |
+| --- | :-: | :-: | :-: | :-: | :-: |
+| #1 payments slow | – | **payments** | – | – | payments |
+| #2 inventory-db down | – | – | **inventory** | **postgres** | – |
+| #3 bad release | **orders 1.1** | – | – | – | – |
+| payments down | – | – | **payments** | – | **payments** |
+
+### Is it fixed?
+
+A fix is confirmed when all three are true:
+
+1. the queries of this failure are quiet for 3 checks in a row;
+2. Q1 has a row for orders again (30 or more requests) and it is under 0.1: "no data" is not a success;
+3. orders are paid: `sum(rate(orders_total{status="paid"}[1m])) > 0` (normal about 0.64).
+   In #3 it stays above 0 (about 0.5) even when broken, so it never proves a fix alone.
+
+Wait **at least 75 s** after the fix before the verdict: the errors from before the fix stay in the
+1-minute window. Checking earlier would call a good fix a failure.

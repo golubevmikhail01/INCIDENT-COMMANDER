@@ -229,3 +229,21 @@
 - Noticed: "share of 5xx" returns no row for payments at all, because it never had a 5xx.
   An empty answer is not 0; the Commander must tell them apart. To solve with the queries
   and thresholds.
+
+## 21.12.2026
+- Queries and thresholds for every failure are in docs/metrics.md: 7 queries (share of 5xx,
+  share of 500, timeouts and "unavailable" from orders, dependency_up, up, p95 of orders),
+  a table "which queries light up → which failure", and when a fix counts as confirmed.
+- Rules: 1-minute window, alarm after 3 checks in a row (one check every 5 s), an empty answer
+  is 0 only when there is traffic, and the share of 5xx counts only with 30+ requests in the window.
+- Checked on the live shop: caused failures #1, #2, #3 and "payments down" one by one, then
+  fixed them. Each failure was noticed in 17–62 s, and the queries went quiet 5–59 s after the
+  fix. Normal values come from about 14 hours of history. Tests 12/12.
+- Surprise 1: slow payments looks like dead payments. It delays /metrics too, Prometheus gives
+  up after 5 s, so up == 0 and its durations disappear. Only orders tells them apart:
+  timeout = slow, unavailable = down.
+- Surprise 2: when the Mac wakes up, orders loses MongoDB for a moment and answers a few 503.
+  With little traffic in the window this looked like 20–75% errors. "3 in a row" did not help;
+  the limit of 30 requests did: 16 false alarms on the history before, 0 after.
+- Lesson: a fix must be checked not earlier than 75 s after it, otherwise old errors in the
+  window make a good fix look failed.
